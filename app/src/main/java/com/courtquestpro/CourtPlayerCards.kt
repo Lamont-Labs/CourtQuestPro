@@ -6,6 +6,8 @@ import android.graphics.Typeface
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +54,8 @@ internal fun CourtPlayerCard(
     val flipEnabled = record != null && !thumbnail
     val targetBack = flipEnabled && back
     val rotation by animateFloatAsState(if (targetBack) 180f else 0f, tween(440, easing = FastOutSlowInEasing), label = "Card turn")
+    var dragTilt by remember { mutableFloatStateOf(0f) }
+    val tilt by animateFloatAsState(dragTilt, tween(120), label = "Card perspective")
     val reverse = rotation > 90f
     val frame = RoundedCornerShape(if (style == PlayerCardStyle.CLASSIC) 5.dp else 10.dp)
     val flipLabel = if (targetBack) "Show card front" else "Show player record"
@@ -60,8 +64,17 @@ internal fun CourtPlayerCard(
             "${jersey.design.template.label} saved uniform. " +
             (jersey.number?.let { "Jersey number $it." } ?: "Jersey number not set.")
     val interaction = if (flipEnabled) Modifier.clickable(onClickLabel = flipLabel, role = Role.Button) { back = !back } else Modifier
+    val perspective = if (flipEnabled) Modifier.pointerInput(targetBack) {
+        detectHorizontalDragGestures(
+            onDragEnd = { dragTilt = 0f },
+            onDragCancel = { dragTilt = 0f }
+        ) { change, amount ->
+            change.consume()
+            dragTilt = (dragTilt + amount / size.width.coerceAtLeast(1) * 65f).coerceIn(-12f, 12f)
+        }
+    } else Modifier
     if (reading && record != null) PlayerRecordDialog(name, record) { reading = false }
-    Box(modifier.aspectRatio(PLAYER_CARD_ASPECT_RATIO).then(interaction).semantics(mergeDescendants = true) {
+    Box(modifier.aspectRatio(PLAYER_CARD_ASPECT_RATIO).then(perspective).then(interaction).semantics(mergeDescendants = true) {
         contentDescription = description
         if (flipEnabled) {
             stateDescription = if (targetBack) "Card back" else "Card front"
@@ -69,7 +82,7 @@ internal fun CourtPlayerCard(
         }
     }.testTag(if (thumbnail) "card-sample" else "player-card-preview")) {
         Box(Modifier.fillMaxSize().graphicsLayer {
-            rotationY = if (reverse) rotation - 180f else rotation
+            rotationY = (if (reverse) rotation - 180f else rotation) + tilt
             cameraDistance = 24 * density
         }.clip(frame).background(Color(0xFF090C11)).border(1.dp,style.metal.copy(alpha=.8f),frame)) {
             if (!reverse) CardSurface(style,CardArtworkFace.FRONT,thumbnail)
@@ -104,15 +117,15 @@ internal fun CourtPlayerCard(
                     }
                 }
                 val placement=style.heroPlacement
-                CourtJerseyArtwork(
-                    jersey,
+                if (style == PlayerCardStyle.CLASSIC) LeatherMount(Modifier.fillMaxSize())
+                if (style == PlayerCardStyle.BATTLE) ComicPrintField(Modifier.fillMaxSize())
+                if (style == PlayerCardStyle.OBSIDIAN) ArenaSpotlight(Modifier.fillMaxSize())
+                if (style == PlayerCardStyle.PLAYBOOK) BlueprintGuides(Modifier.fillMaxSize())
+                CardGarmentHero(jersey, style,
                     Modifier.width(maxWidth * placement.width).height(maxHeight * placement.height)
                         .align(Alignment.TopCenter)
-                        .offset(x = maxWidth * placement.x, y = maxHeight * placement.top),
-                    view = JerseyView.FRONT,
-                    describe = true,
-                    compactMark = false
-                )
+                        .offset(x = maxWidth * placement.x, y = maxHeight * placement.top))
+                if (style == PlayerCardStyle.HOLOGRAPHIC) ChromeForeground(Modifier.fillMaxSize())
                 Canvas(Modifier.fillMaxSize()) {
                     drawArtworkIdentity(style,name,jersey.number,display,body)
                 }
@@ -123,13 +136,201 @@ internal fun CourtPlayerCard(
     }
 }
 
+// One live garment path for every card consumer, including studio and thumbnails.
+@Composable
+private fun CardGarmentHero(jersey: PlayerJersey, style: PlayerCardStyle, modifier: Modifier) {
+    val pose = when (style) {
+        PlayerCardStyle.HOLOGRAPHIC -> Triple(-3f, -9f, -2f)
+        PlayerCardStyle.CLASSIC -> Triple(1f, 4f, 0f)
+        PlayerCardStyle.BATTLE -> Triple(-2f, -5f, -3f)
+        PlayerCardStyle.OBSIDIAN -> Triple(-4f, 7f, 1f)
+        PlayerCardStyle.PLAYBOOK -> Triple(0f, 0f, 0f)
+    }
+    Box(modifier.graphicsLayer {
+        rotationX = pose.first
+        rotationY = pose.second
+        rotationZ = pose.third
+        cameraDistance = 24 * density
+    }) {
+        // Offset silhouettes reuse the exact saved garment shape, not a generic jersey outline.
+        if (style != PlayerCardStyle.PLAYBOOK) {
+            CourtJerseyArtwork(jersey, Modifier.fillMaxSize().graphicsLayer {
+                translationX = size.width * .018f
+                translationY = size.height * .022f
+                alpha = if (style == PlayerCardStyle.BATTLE) .72f else .36f
+                if (style == PlayerCardStyle.BATTLE) {
+                    // Darken the registered duplicate to create a printed edge.
+                    shadowElevation = 0f
+                }
+            }, view = JerseyView.FRONT, describe = false, compactMark = false)
+        }
+        CourtJerseyArtwork(jersey, Modifier.fillMaxSize(),
+            view = JerseyView.FRONT, describe = true, compactMark = false)
+    }
+}
+
+// Schematic registration guides are illustrative, not physical garment measurements.
+@Composable
+private fun BlueprintGuides(modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val ink = Color(0xFF8BCFFF)
+        val left = w*.22f
+        val right = w*.78f
+        val top = h*.30f
+        val bottom = h*.80f
+        val dash = PathEffect.dashPathEffect(floatArrayOf(w*.012f,w*.009f))
+        for (i in 0..8) {
+            val x = left+(right-left)*i/8f
+            drawLine(ink.copy(alpha=.12f),Offset(x,top),Offset(x,bottom),strokeWidth=w*.0015f)
+            val y = top+(bottom-top)*i/8f
+            drawLine(ink.copy(alpha=.12f),Offset(left,y),Offset(right,y),strokeWidth=w*.0015f)
+        }
+        drawLine(ink.copy(alpha=.48f),Offset(w*.5f,top-h*.018f),Offset(w*.5f,bottom+h*.018f),
+            strokeWidth=w*.002f,pathEffect=dash)
+        val rail = w*.19f
+        drawLine(ink.copy(alpha=.72f),Offset(rail,top),Offset(rail,bottom),strokeWidth=w*.002f)
+        for (i in 0..10) {
+            val y=top+(bottom-top)*i/10f
+            drawLine(ink.copy(alpha=.65f),Offset(rail-w*.008f,y),
+                Offset(rail+w*(if(i%5==0) .018f else .008f),y),strokeWidth=w*.002f)
+        }
+        val base=bottom+h*.018f
+        drawLine(ink.copy(alpha=.65f),Offset(left,base),Offset(right,base),strokeWidth=w*.002f)
+        for (x in listOf(left,right)) {
+            drawLine(ink.copy(alpha=.75f),Offset(x,base-h*.012f),Offset(x,base+h*.012f),strokeWidth=w*.002f)
+        }
+    }
+}
+
+// Championship presentation: overhead beams and a restrained golden halo.
+@Composable
+private fun ArenaSpotlight(modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val center = Offset(w*.62f,h*.53f)
+        drawCircle(Brush.radialGradient(
+            listOf(Color(0xFFFFD36C).copy(alpha=.25f),Color(0xFFB77B24).copy(alpha=.10f),Color.Transparent),
+            center=center,radius=w*.43f),radius=w*.43f,center=center)
+        for (i in 0..2) {
+            val x = w*(.38f+i*.19f)
+            val beam = Path().apply {
+                moveTo(x-w*.018f,h*.24f)
+                lineTo(x+w*.018f,h*.24f)
+                lineTo(w*(.80f+i*.035f),h*.79f)
+                lineTo(w*(.32f+i*.035f),h*.79f)
+                close()
+            }
+            drawPath(beam,Brush.verticalGradient(
+                listOf(Color(0xFFFFE5A4).copy(alpha=.15f),Color(0xFFFFC45A).copy(alpha=.045f),Color.Transparent),
+                startY=h*.24f,endY=h*.79f))
+        }
+        for (i in 0..23) {
+            val x=w*(.28f+((i*37)%61)/100f)
+            val y=h*(.34f+((i*19)%43)/100f)
+            drawCircle(Color(0xFFFFDA86).copy(alpha=.12f+(i%3)*.045f),
+                radius=w*(.0015f+(i%4)*.0007f),center=Offset(x,y))
+        }
+    }
+}
+
+// Screen-print registration and halftone falloff behind the live jersey.
+@Composable
+private fun ComicPrintField(modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val center = Offset(w*.52f,h*.55f)
+        for (row in 0..18) {
+            for (column in 0..18) {
+                val x = w*(.23f+column*.032f+(row%2)*.016f)
+                val y = h*(.30f+row*.029f)
+                val distance = kotlin.math.sqrt(
+                    ((x-center.x)/w)*((x-center.x)/w)+((y-center.y)/h)*((y-center.y)/h))
+                val strength = (1f-distance/.36f).coerceIn(0f,1f)
+                if (strength > 0f) drawCircle(Color(0xFFFFB36B).copy(alpha=.24f*strength),
+                    radius=w*(.002f+.005f*strength),center=Offset(x,y))
+            }
+        }
+        for (i in 0..6) {
+            val y = h*(.34f+i*.065f)
+            drawLine(Color(0xFF101014).copy(alpha=.72f),Offset(w*.18f,y),
+                Offset(w*.35f,y+h*.035f),strokeWidth=w*.009f)
+            drawLine(Color(0xFFFFB36B).copy(alpha=.64f),Offset(w*.18f,y-h*.006f),
+                Offset(w*.35f,y+h*.029f),strokeWidth=w*.003f)
+        }
+    }
+}
+
+// Recessed memorabilia mount: warm light, dark inner bevel and stitched perimeter.
+@Composable
+private fun LeatherMount(modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val left = w*.115f
+        val top = h*.165f
+        val mw = w*.61f
+        val mh = h*.63f
+        val corner = androidx.compose.ui.geometry.CornerRadius(w*.035f)
+        drawRoundRect(Color.Black.copy(alpha=.48f), Offset(left+w*.012f,top+h*.009f),
+            Size(mw,mh),corner)
+        drawRoundRect(Brush.verticalGradient(
+            listOf(Color(0xFF170E08).copy(alpha=.82f),Color(0xFF4C2915).copy(alpha=.52f),
+                Color(0xFF130B07).copy(alpha=.86f)),startY=top,endY=top+mh),
+            Offset(left,top),Size(mw,mh),corner)
+        drawRoundRect(Brush.radialGradient(
+            listOf(Color(0xFFFFC17A).copy(alpha=.23f),Color.Transparent),
+            center=Offset(left+mw*.45f,top+mh*.24f),radius=mh*.65f),
+            Offset(left,top),Size(mw,mh),corner)
+        drawRoundRect(Color(0xFFC48A52).copy(alpha=.62f),Offset(left,top),Size(mw,mh),corner,
+            style=androidx.compose.ui.graphics.drawscope.Stroke(width=w*.004f))
+        val inset=w*.014f
+        drawRoundRect(Color(0xFFF1C18B).copy(alpha=.48f),
+            Offset(left+inset,top+inset),Size(mw-2*inset,mh-2*inset),corner,
+            style=androidx.compose.ui.graphics.drawscope.Stroke(width=w*.002f,
+                pathEffect=PathEffect.dashPathEffect(floatArrayOf(w*.012f,w*.009f))))
+    }
+}
+
+// Sparse foreground facets overlap the garment edges without obscuring its number.
+@Composable
+private fun ChromeForeground(modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val facets = listOf(
+            listOf(Offset(.35f,.27f), Offset(.43f,.31f), Offset(.38f,.43f)),
+            listOf(Offset(.83f,.40f), Offset(.76f,.48f), Offset(.87f,.53f)),
+            listOf(Offset(.46f,.59f), Offset(.57f,.61f), Offset(.49f,.66f))
+        )
+        facets.forEachIndexed { index, points ->
+            val p = points.map { Offset(it.x*w,it.y*h) }
+            val shape = Path().apply {
+                moveTo(p[0].x,p[0].y)
+                lineTo(p[1].x,p[1].y)
+                lineTo(p[2].x,p[2].y)
+                close()
+            }
+            drawPath(shape, Brush.linearGradient(
+                listOf(Color(0xFFB8F5FF).copy(alpha=.32f), Color(0xFF7776FF).copy(alpha=.08f), Color.Transparent),
+                start=p[0],end=p[2]))
+            drawLine(Color(0xFFD9F9FF).copy(alpha=.70f),p[0],p[1],strokeWidth=w*.0025f)
+            drawLine((if(index==1) Color(0xFFBD9AFF) else Color(0xFF62DFFF)).copy(alpha=.45f),
+                p[1],p[2],strokeWidth=w*.0018f)
+        }
+    }
+}
+
 // Edition-specific lighting, kept behind the live uniform and above the original artwork.
 private data class HeroDepth(val ambient:Float,val width:Float,val height:Float,val opacity:Float,val offset:Float)
 private val PlayerCardStyle.heroDepth:HeroDepth get()=when(this) {
-    PlayerCardStyle.HOLOGRAPHIC->HeroDepth(.12f,.78f,.032f,.48f,.012f)
-    PlayerCardStyle.CLASSIC->HeroDepth(.045f,.85f,.046f,.66f,.018f)
+    PlayerCardStyle.HOLOGRAPHIC->HeroDepth(.22f,.84f,.038f,.56f,.012f)
+    PlayerCardStyle.CLASSIC->HeroDepth(.13f,.92f,.055f,.78f,.018f)
     PlayerCardStyle.BATTLE->HeroDepth(.10f,.94f,.055f,.82f,.022f)
-    PlayerCardStyle.OBSIDIAN->HeroDepth(.08f,.94f,.052f,.88f,.012f)
+    PlayerCardStyle.OBSIDIAN->HeroDepth(.18f,.86f,.038f,.72f,.012f)
     PlayerCardStyle.PLAYBOOK->HeroDepth(.065f,.88f,.040f,.66f,.008f)
 }
 

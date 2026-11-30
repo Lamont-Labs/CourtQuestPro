@@ -1,7 +1,7 @@
 name: Android multi-device QA
 on:
   push:
-    branches: [main, dev/v65-owner-artwork-integration, fix/v66-welcome-card-composition]
+    branches: [main, dev/v65-owner-artwork-integration, fix/v66-welcome-card-composition, dev/living-player-card]
     paths:
       - '.github/workflows/android-multi-device-qa.yml'
       - 'qa/multi-device-request.txt'
@@ -10,6 +10,8 @@ on:
       - 'app/src/androidTest/java/com/courtquestpro/PlayerCardStudioTest.kt'
       - 'app/src/androidTest/java/com/courtquestpro/CardStudioRebuildTest.kt'
       - 'app/src/main/java/com/courtquestpro/CardSurface.kt'
+      - 'app/src/main/java/com/courtquestpro/CourtMeScreen.kt'
+      - 'app/src/androidTest/java/com/courtquestpro/NavigationTourTest.kt'
       - 'app/src/main/java/com/courtquestpro/CourtPlayerCards.kt'
       - 'app/src/main/java/com/courtquestpro/CourtWelcomeScreen.kt'
   workflow_dispatch:

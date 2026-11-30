@@ -23,6 +23,7 @@ import java.time.LocalDate
 internal fun MeScreen(save: SaveState, onEdit: () -> Unit, onProgress: () -> Unit, onWalkthrough: () -> Unit, onJersey: () -> Unit, onPlayerCard: () -> Unit, tourStep: Int? = null) {
     var section by rememberSaveable { mutableStateOf("Profile") }
     var settingsMenu by remember { mutableStateOf(false) }
+    var showAwards by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(tourStep) {
         when (tourStep) {
             5 -> section = "Profile"
@@ -36,22 +37,44 @@ internal fun MeScreen(save: SaveState, onEdit: () -> Unit, onProgress: () -> Uni
     val today = LocalDate.now()
     val achievements = playerAchievements(save, catalog, today)
     val earnedAchievements = achievements.filter { it.earned }
-    val validResults = resultsInProgressRange(save.drillResults.orEmpty(), today, ProgressRange.ALL_TIME)
-    val trainingDays = validResults.map { it.date }.distinct().size
+    if (showAwards) {
+        AlertDialog(
+            onDismissRequest = { showAwards = false },
+            title = { Text("Player awards") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (earnedAchievements.isEmpty()) item {
+                        Text("Save a completed drill to unlock your first evidence-based milestone.",
+                            modifier = Modifier.testTag("me-achievements-empty"))
+                    }
+                    items(earnedAchievements.size) { index ->
+                        val achievement = earnedAchievements[index]
+                        Column(Modifier.fillMaxWidth().testTag("me-achievement-${achievement.id}")) {
+                            Text(achievement.title, style = MaterialTheme.typography.titleMedium)
+                            Text("Earned ${achievement.earnedDate ?: "date unavailable"}",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    item { Text("XP tracks participation. Results are self-recorded.", style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = { TextButton({ showAwards = false }) { Text("Close") } }
+        )
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val wide=maxWidth>=480.dp && maxWidth>maxHeight
     val enlarged=LocalDensity.current.fontScale>1.5f
-    val chromeReserve=when {wide&&enlarged->150.dp;wide->90.dp;enlarged->368.dp;else->224.dp}
+    val chromeReserve=when {wide&&enlarged->150.dp;wide->90.dp;enlarged->368.dp;else->200.dp}
     val cardHeight=(maxHeight-chromeReserve)
-        .coerceIn(96.dp,if(wide)260.dp else 424.dp)
-    val cardWidth=(cardHeight*.69f).coerceAtMost(292.dp)
+        .coerceIn(96.dp,if(wide)260.dp else 500.dp)
+    val cardWidth=(cardHeight*.69f).coerceAtMost(340.dp).coerceAtMost((maxWidth-40.dp).coerceAtLeast(1.dp))
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(if(wide)Modifier.widthIn(min=72.dp,max=110.dp)else Modifier.weight(1f)) {
-                    CourtEyebrow("PLAYER ROOM")
-                    Text("Me", color = CourtQuestDesign.textPrimary, style = if(wide)MaterialTheme.typography.headlineSmall
+                    CourtEyebrow("COURTQUEST PRO")
+                    Text("Player Profile", color = CourtQuestDesign.textPrimary, style = if(wide)MaterialTheme.typography.headlineSmall
                         else if(LocalDensity.current.fontScale>1.3f)MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displaySmall)
                 }
                 if(wide)CourtQuestSegmentRail(listOf("Profile","Settings"),section,{section=it},
@@ -65,6 +88,9 @@ internal fun MeScreen(save: SaveState, onEdit: () -> Unit, onProgress: () -> Uni
                     // A popup is outside Scaffold's semantics root.
                     DropdownMenu(settingsMenu, { settingsMenu = false },
                         modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+                        DropdownMenuItem(text = { Text("Settings") },
+                            onClick = { settingsMenu = false; section = "Settings" },
+                            leadingIcon = { Icon(Icons.Default.Settings, null) })
                         DropdownMenuItem(text = { Text("Edit player profile") },
                             onClick = { settingsMenu = false; onEdit() },
                             leadingIcon = { Icon(Icons.Default.Edit, null) })
@@ -82,7 +108,7 @@ internal fun MeScreen(save: SaveState, onEdit: () -> Unit, onProgress: () -> Uni
                 }
             }
         }
-        if(!wide)item {
+        if(!wide && (section == "Settings" || tourStep == 5 || tourStep == 6))item {
             CourtQuestSegmentRail(
                 labels = listOf("Profile", "Settings"),
                 selected = section,
@@ -134,66 +160,21 @@ internal fun MeScreen(save: SaveState, onEdit: () -> Unit, onProgress: () -> Uni
                             }
                     }
                 }
-                if (section == "Profile") CourtQuestPremiumSurface(Modifier.fillMaxWidth(), PaddingValues(20.dp), highlighted = true) {
-                    Column(Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        CourtEyebrow("YOUR DEVELOPMENT")
-                        // A readable text counterpart to the collectible artwork at enlarged font scales.
-                        if (!wide && LocalDensity.current.fontScale > 1.3f) Text(save.playerName.ifBlank { "Your player" },
-                            color = CourtQuestDesign.textPrimary, style = MaterialTheme.typography.titleLarge)
-                        Text("${rankFor(save.totalXp)}  ·  ${save.totalXp} XP",
-                            color = CourtQuestDesign.textPrimary, style = MaterialTheme.typography.headlineSmall)
-                        CourtRankMeter(save.totalXp)
-                        Text("${save.difficulty} · ${save.weeklyPlan} focus",
-                            color = CourtQuestDesign.textSecondary, style = MaterialTheme.typography.bodyMedium)
-                        CourtQuestPrimaryButton(onJersey, Modifier.fillMaxWidth().testTag("me-jersey-studio")) {
-                            Text("Customize jersey")
-                        }
-                        TextButton(onEdit, Modifier.heightIn(min = 48.dp)) {
-                            Icon(Icons.Default.Edit, null); Spacer(Modifier.width(8.dp)); Text("Edit profile")
-                        }
-                        CourtRule()
-                        CourtMetricStrip(listOf(
-                            "Recorded drills" to validResults.size.toString(),
-                            "Training days" to trainingDays.toString(),
-                            "Milestones" to earnedAchievements.size.toString()
-                        ))
+                if (section == "Profile") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onJersey, Modifier.weight(1f).heightIn(min = 48.dp).testTag("me-jersey-studio")) { Text("Customize jersey") }
+                        OutlinedButton(onProgress, Modifier.weight(1f).heightIn(min = 48.dp).testTag("me-open-progress")) { Text("Progress") }
                     }
                 }
                 if (section == "Settings") {
                     CourtMeSettingsHub(save, days.map { dayLabels[it - 1] }, onEdit, onWalkthrough)
                 }
                 if (section == "Profile") {
-                    CourtHeading("Milestones", "${earnedAchievements.size} earned")
-                    if (earnedAchievements.isEmpty()) {
-                        CourtQuestPremiumSurface(Modifier.fillMaxWidth().testTag("me-achievements-empty"),
-                            PaddingValues(14.dp)) {
-                            Text("Save a completed drill to unlock your first evidence-based milestone.",
-                                color = CourtQuestDesign.textSecondary, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    } else {
-                        earnedAchievements.take(2).forEach { achievement ->
-                            CourtQuestPremiumSurface(
-                                Modifier.fillMaxWidth().testTag("me-achievement-${achievement.id}"),
-                                PaddingValues(14.dp), highlighted = true
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Icon(Icons.Default.EmojiEvents, null, tint = CourtQuestDesign.accent)
-                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(achievement.title, color = CourtQuestDesign.textPrimary,
-                                            style = MaterialTheme.typography.titleMedium)
-                                        Text("Earned ${achievement.earnedDate ?: "date unavailable"}",
-                                            color = CourtQuestDesign.textSecondary, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                }
-                            }
-                        }
+                    OutlinedButton({ showAwards = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("me-open-awards")) {
+                        Icon(Icons.Default.EmojiEvents, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Awards · ${earnedAchievements.size} earned")
                     }
-                    Text("XP tracks participation. Results are self-recorded.",
-                        color = CourtQuestDesign.textSecondary, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onProgress, Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                        .testTag("me-open-progress")) { Text("Open Progress and history") }
                 }
                 if (section == "Settings") {
                     CourtRule()
