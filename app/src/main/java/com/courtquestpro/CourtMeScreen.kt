@@ -108,7 +108,7 @@ internal fun MeScreen(save: SaveState, onEdit: () -> Unit, onProgress: () -> Uni
                 }
             }
         }
-        if(!wide && (section == "Settings" || tourStep == 6))item {
+        if(!wide && (section == "Settings" || tourStep == 5 || tourStep == 6))item {
             CourtQuestSegmentRail(
                 labels = listOf("Profile", "Settings"),
                 selected = section,
