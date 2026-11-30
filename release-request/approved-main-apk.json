@@ -1,11 +1,11 @@
 {
   "request": "publish-verified-main-apk",
-  "source_merge_commit": "f89ab0b53779bd0c367fac2074a5a0b97ea744ec",
+  "source_merge_commit": "a9ed5858d2993f3ad4e3651489ba2643befab472",
   "require_package": "com.courtquestpro",
   "require_existing_signing_certificate": true,
   "require_android_lint": true,
   "requested_by": "owner",
-  "reason": "Publish v66 after integration PR #87, exact development commit 8dc0fafa5954880cf49f5310bfa5d9078ddf7d19, successful development checks 45643641738 and multi-device QA 45643623509. Preserve package, existing signing certificate and player data. Remaining cosmetic issues and intermittent Compose issue #85 remain tracked.",
-  "feature": "welcome-card-composition-v66",
-  "feature_commit": "f89ab0b53779bd0c367fac2074a5a0b97ea744ec"
+  "reason": "Publish v67 incremental Living Player Card update after PR #88, successful development QA 46520477816, main build validation 46523072940, main device QA 46523073056 and release contract 46525498615. Preserve existing signing certificate, package and saved data. Physical-device and dedicated drag verification remain outstanding.",
+  "feature": "living-player-card-v67",
+  "feature_commit": "a9ed5858d2993f3ad4e3651489ba2643befab472"
 }
