@@ -103,9 +103,9 @@ jobs:
           modern = [r for r in releases if re.fullmatch(r"android-v1\.0-build\d+", r["tag_name"])]
           numbered = [int(m.group(1)) for r in releases
                       if (m := re.fullmatch(r"courtquest-update-v(\d+)", r["tag_name"]))]
-          # v60 candidate APKs were distributed outside GitHub Releases.
+          # v60 and v66 candidate APKs were distributed outside GitHub Releases.
           # Never publish a lower or duplicate visible release number.
-          candidate_floor = 60
+          candidate_floor = 66
           next_number = max(candidate_floor, max(historical) + len(modern), *numbered) + 1
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"number={next_number}", file=output)
