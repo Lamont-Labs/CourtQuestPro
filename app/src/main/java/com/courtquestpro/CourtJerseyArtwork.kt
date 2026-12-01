@@ -46,7 +46,7 @@ internal enum class JerseyLighting(
     CHROME(Color(0xAA9DF4FF), Color(0x805044A7), Offset(.12f, .18f), Offset(.95f, .75f)),
     LEATHER(Color(0x8CFFD2A0), Color(0x8A37180F), Offset(.19f, .15f), Offset(.88f, .90f)),
     COMIC(Color(0x95FFBE67), Color(0x8C491458), Offset(.82f, .21f), Offset(.16f, .80f)),
-    ARENA(Color(0xAAFFE5A4), Color(0xA0000718), Offset(.45f, .13f), Offset(.57f, .93f)),
+    ARENA(Color(0x72FFE5A4), Color(0x80000718), Offset(.45f, .13f), Offset(.57f, .93f)),
     BLUEPRINT(Color(0xA07FDAFF), Color(0x663657A0), Offset(.10f, .50f), Offset(.91f, .50f))
 }
 

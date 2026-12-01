@@ -219,7 +219,7 @@ private fun BlueprintGuides(modifier: Modifier) {
     }
 }
 
-// Championship presentation: overhead beams and a restrained golden halo.
+// The bundled arena artwork supplies the beams. Add diffuse light behind the jersey.
 @Composable
 private fun ArenaSpotlight(modifier: Modifier) {
     Canvas(modifier) {
@@ -229,19 +229,6 @@ private fun ArenaSpotlight(modifier: Modifier) {
         drawCircle(Brush.radialGradient(
             listOf(Color(0xFFFFD36C).copy(alpha=.25f),Color(0xFFB77B24).copy(alpha=.10f),Color.Transparent),
             center=center,radius=w*.43f),radius=w*.43f,center=center)
-        for (i in 0..2) {
-            val x = w*(.38f+i*.19f)
-            val beam = Path().apply {
-                moveTo(x-w*.018f,h*.24f)
-                lineTo(x+w*.018f,h*.24f)
-                lineTo(w*(.80f+i*.035f),h*.79f)
-                lineTo(w*(.32f+i*.035f),h*.79f)
-                close()
-            }
-            drawPath(beam,Brush.verticalGradient(
-                listOf(Color(0xFFFFE5A4).copy(alpha=.15f),Color(0xFFFFC45A).copy(alpha=.045f),Color.Transparent),
-                startY=h*.24f,endY=h*.79f))
-        }
         for (i in 0..23) {
             val x=w*(.28f+((i*37)%61)/100f)
             val y=h*(.34f+((i*19)%43)/100f)

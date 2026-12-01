@@ -92,6 +92,7 @@ internal fun PlayerCardStudio(save: SaveState, onSaveJersey: (String,String,Jers
         Spacer(Modifier.size(1.dp).testTag("player-card-save-state-$saveStatus"))
         val wide=maxWidth>maxHeight && maxWidth>=540.dp
         val large=LocalDensity.current.fontScale>1.4f
+        val studioTitle = if (large || maxWidth < 410.dp) "Studio" else "Card & Uniform Studio"
         val controlsReserve = if (large) 388.dp else 350.dp
         val stageHeight = minOf(maxHeight * .54f, maxHeight - controlsReserve).coerceIn(128.dp, 540.dp)
         Column(Modifier.fillMaxSize().padding(horizontal=10.dp)) {
@@ -100,7 +101,7 @@ internal fun PlayerCardStudio(save: SaveState, onSaveJersey: (String,String,Jers
                     Icon(Icons.AutoMirrored.Filled.ArrowBack,"Close Card Studio",tint=CourtQuestDesign.textPrimary)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(if(large)"Studio" else "Card & Uniform Studio",style=MaterialTheme.typography.titleLarge,
+                    Text(studioTitle,style=MaterialTheme.typography.titleLarge,
                         color=CourtQuestDesign.textPrimary,maxLines=1,overflow=TextOverflow.Ellipsis,
                         modifier=Modifier.semantics{heading()})
                     if(dirty) Text("Unsaved",style=MaterialTheme.typography.labelSmall,color=CourtQuestDesign.accent,

@@ -38,6 +38,10 @@ cool side light. Horizontal drag adjusts the frame reflection and settles back
 when released. Front and Record controls sit outside the drag region and work
 with a tap.
 
+The first Android captures led to the shorter Studio title on narrow phones.
+Arena keeps the light beams painted into the owner artwork and uses a softer
+garment highlight so the saved fabric color stays legible.
+
 The edition picker labels the card on the player profile. Players can preview
 another edition, favorite it, and filter the collection. The picker retains its
 position and the draft across Card and Uniform and saves cosmetic choices
