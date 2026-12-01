@@ -17,6 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -33,6 +37,19 @@ import java.util.Locale
 
 internal enum class JerseyView(val label: String) { FRONT("Front"), BACK("Back") }
 
+internal enum class JerseyLighting(
+    val keyLight: Color,
+    val shadow: Color,
+    val from: Offset,
+    val to: Offset
+) {
+    CHROME(Color(0xAA9DF4FF), Color(0x805044A7), Offset(.12f, .18f), Offset(.95f, .75f)),
+    LEATHER(Color(0x8CFFD2A0), Color(0x8A37180F), Offset(.19f, .15f), Offset(.88f, .90f)),
+    COMIC(Color(0x95FFBE67), Color(0x8C491458), Offset(.82f, .21f), Offset(.16f, .80f)),
+    ARENA(Color(0x72FFE5A4), Color(0x80000718), Offset(.45f, .13f), Offset(.57f, .93f)),
+    BLUEPRINT(Color(0xA07FDAFF), Color(0x663657A0), Offset(.10f, .50f), Offset(.91f, .50f))
+}
+
 @Composable
 internal fun CourtJerseyArtwork(
     jersey: PlayerJersey,
@@ -40,7 +57,8 @@ internal fun CourtJerseyArtwork(
     view: JerseyView = JerseyView.FRONT,
     describe: Boolean = false,
     compactMark: Boolean = false,
-    zoom: Boolean = false
+    zoom: Boolean = false,
+    lighting: JerseyLighting? = null
 ) {
     val style = jersey.design.template
     val description = listOfNotNull("${view.label} of ${style.label} jersey", jersey.number?.let { "number $it" },
@@ -76,6 +94,14 @@ internal fun CourtJerseyArtwork(
                 val body = textileDyes(design.fabric, design.secondary, design.side)
                 val binding = textileDyes(design.collar, design.armhole)
                 val marks = kitLettering(jersey, view, loaded, font, compactMark)
+                val wash = lighting?.let {
+                    Brush.linearGradient(
+                        0f to it.keyLight, .48f to Color.Transparent,
+                        .62f to Color.Transparent, 1f to it.shadow,
+                        start = Offset(it.from.x * size.width, it.from.y * size.height),
+                        end = Offset(it.to.x * size.width, it.to.y * size.height)
+                    )
+                }
                 onDrawBehind {
                     drawIntoCanvas { target ->
                         val canvas = target.nativeCanvas
@@ -94,6 +120,8 @@ internal fun CourtJerseyArtwork(
                         canvas.drawBitmap(highlights.image, null, highlights.bounds, paint)
                         canvas.restore()
                     }
+                    // The offscreen layer clips the edition's light to the actual garment cutout.
+                    wash?.let { drawRect(it, blendMode = BlendMode.SrcAtop) }
                 }
             })
         } else if (describe && pixelHeight > loadingThreshold) {

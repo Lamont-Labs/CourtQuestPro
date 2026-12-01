@@ -28,6 +28,39 @@ omitted:
 
 # CourtQuest Pro design standard
 
+## v68 Player Card and Uniform
+
+The five owner editions carry the saved jersey through one live garment
+render. The lighting comes from the edition and follows the garment cutout.
+Chrome uses a cool edge, Leather Legacy a warm mount, Street Comic stronger
+print separation, Arena Championship overhead gold, and Court Blueprint a
+cool side light. Horizontal drag adjusts the frame reflection and settles back
+when released. Front and Record controls sit outside the drag region and work
+with a tap.
+
+The first Android captures led to the shorter Studio title on narrow phones.
+Arena keeps the light beams painted into the owner artwork and uses a softer
+garment highlight so the saved fabric color stays legible.
+
+The edition picker labels the card on the player profile. Players can preview
+another edition, favorite it, and filter the collection. The picker retains its
+position and the draft across Card and Uniform and saves cosmetic choices
+through the existing card preferences. The profile still derives its record
+and uniform from the player's saved data.
+
+The native design review applied the sports typography match, Android 48dp
+touch target guidance, a single-tap alternative to drag, and the Compose
+guidance to defer animation state reads to rendering. The search reflects newer
+Compose documentation, so implementation uses APIs present in the pinned BOM.
+The established black and orange palette and bundled edition plates guide the
+screen.
+
+The v67 APK inspection confirmed full-size face decoding and two garment draw
+calls in four editions. The candidate decodes to viewport-aware sizes, holds
+the two faces across a flip, and draws artwork-only thumbnails. This reduces
+decoded pixel bytes on smaller viewports and removes a duplicate garment draw.
+Device frame timing requires its own measurement.
+
 ## Premium customization and whole-app quality batch
 
 The approved expansion retains existing artwork and live jersey state. There are

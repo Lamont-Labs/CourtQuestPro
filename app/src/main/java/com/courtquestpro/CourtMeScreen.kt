@@ -24,6 +24,7 @@ internal fun MeScreen(save: SaveState, onEdit: () -> Unit, onProgress: () -> Uni
     var section by rememberSaveable { mutableStateOf("Profile") }
     var settingsMenu by remember { mutableStateOf(false) }
     var showAwards by rememberSaveable { mutableStateOf(false) }
+    var showingCardBack by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(tourStep) {
         when (tourStep) {
             5 -> section = "Profile"
@@ -141,19 +142,23 @@ internal fun MeScreen(save: SaveState, onEdit: () -> Unit, onProgress: () -> Uni
                             if(wide)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(18.dp),
                                 verticalAlignment=Alignment.Top) {
                                 CourtPlayerCard(save.playerJersey,save.playerName,identity.style,
-                                    Modifier.width(cardWidth),record=record)
+                                    Modifier.width(cardWidth),record=record,showingBack=showingCardBack,
+                                    onFlip={showingCardBack = !showingCardBack})
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                                     // Accessible counterpart, not a second avatar/profile presentation.
                                     Text(save.playerName.ifBlank{"Your player"},color=CourtQuestDesign.textPrimary,
                                         style=MaterialTheme.typography.titleMedium)
                                     if(!enlarged)Text(identity.style.label,color=CourtQuestDesign.textSecondary,style=MaterialTheme.typography.bodyMedium)
+                                    CardFaceControls(showingCardBack, { showingCardBack = it })
                                     CourtQuestPrimaryButton(onPlayerCard,Modifier.fillMaxWidth().testTag("me-player-card-studio")){
                                         Text("Customize player card")
                                     }
                                 }
                             } else {
                                 CourtPlayerCard(save.playerJersey, save.playerName, identity.style,
-                                    Modifier.widthIn(max = cardWidth).fillMaxWidth(),record=record)
+                                    Modifier.widthIn(max = cardWidth).fillMaxWidth(),record=record,
+                                    showingBack=showingCardBack,onFlip={showingCardBack = !showingCardBack})
+                                CardFaceControls(showingCardBack, { showingCardBack = it })
                                 CourtQuestPrimaryButton(onPlayerCard, Modifier.fillMaxWidth().testTag("me-player-card-studio")) {
                                     Text("Customize player card")
                                 }

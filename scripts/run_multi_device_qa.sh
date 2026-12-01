@@ -4,7 +4,7 @@ mkdir -p qa-evidence
 pkg=com.courtquestpro
 [[ "$(adb get-serialno)" =~ ^emulator-[0-9]+$ ]]
 [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
-case "$QA_SUITE" in NavigationTourTest|TrainingEntryTest|CardStudioRebuildTest|WelcomeAnimationVisualTest#swipeShotCapturesLaunchApexRimNetAndExitOnAndroid|WelcomeAnimationVisualTest#reducedMotionTapSkipsFlightAndStillEntersTheApp) ;; *) exit 2;; esac
+case "$QA_SUITE" in NavigationTourTest|TrainingEntryTest|CardStudioRebuildTest|CardStudioRebuildTest#accessibleLayoutAndNoMotionRecord|WelcomeAnimationVisualTest#swipeShotCapturesLaunchApexRimNetAndExitOnAndroid|WelcomeAnimationVisualTest#reducedMotionTapSkipsFlightAndStillEntersTheApp) ;; *) exit 2;; esac
 case "$QA_SCALE" in 1.0|2.0) ;; *) exit 2;; esac
 collect() {
   adb exec-out screencap -p > qa-evidence/final.png || true
@@ -37,7 +37,7 @@ test -n "$runner"
 # Each device starts with a fresh synthetic app installation.
 adb shell am instrument -w -r -e class "$pkg.$QA_SUITE" "$runner" | tee qa-evidence/instrumentation.txt
 case "$QA_SUITE" in
-  CardStudioRebuildTest) expected=5 ;;
+  CardStudioRebuildTest) expected=6 ;;
   *) expected=1 ;;
 esac
 if [[ "$expected" == 1 ]]; then

@@ -1,5 +1,6 @@
 package com.courtquestpro
 
+import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -26,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -43,28 +45,26 @@ internal val PlayerCardStyle.metal: Color get() = when (this) {
 @Composable
 internal fun CourtPlayerCard(
     jersey: PlayerJersey, playerName: String, style: PlayerCardStyle, modifier: Modifier = Modifier,
-    thumbnail: Boolean = false, record: PlayerCardRecord? = null
+    record: PlayerCardRecord, showingBack: Boolean, onFlip: () -> Unit
 ) {
     val context = LocalContext.current
     val display = remember(context) { ResourcesCompat.getFont(context, R.font.barlow_condensed_extra_bold) }
     val body = remember(context) { ResourcesCompat.getFont(context, R.font.barlow_semibold) }
     val name = playerName.ifBlank { "Your player" }
-    var back by rememberSaveable { mutableStateOf(false) }
     var reading by rememberSaveable { mutableStateOf(false) }
-    val flipEnabled = record != null && !thumbnail
-    val targetBack = flipEnabled && back
-    val rotation by animateFloatAsState(if (targetBack) 180f else 0f, tween(440, easing = FastOutSlowInEasing), label = "Card turn")
+    val rotation = animateFloatAsState(
+        if (showingBack) 180f else 0f, tween(440, easing = FastOutSlowInEasing), label = "Card turn"
+    )
     var dragTilt by remember { mutableFloatStateOf(0f) }
-    val tilt by animateFloatAsState(dragTilt, tween(120), label = "Card perspective")
-    val reverse = rotation > 90f
+    val tilt = animateFloatAsState(dragTilt, tween(120), label = "Card perspective")
+    val reverse by remember { derivedStateOf { rotation.value > 90f } }
     val frame = RoundedCornerShape(if (style == PlayerCardStyle.CLASSIC) 5.dp else 10.dp)
-    val flipLabel = if (targetBack) "Show card front" else "Show player record"
-    val description = if (reverse && record != null) "${style.label}. $name. Player record. ${record.description}"
+    val flipLabel = if (showingBack) "Show card front" else "Show player record"
+    val description = if (reverse) "${style.label}. $name. Player record. ${record.description}"
         else "${style.label} jersey collectible card. $name. " +
             "${jersey.design.template.label} saved uniform. " +
             (jersey.number?.let { "Jersey number $it." } ?: "Jersey number not set.")
-    val interaction = if (flipEnabled) Modifier.clickable(onClickLabel = flipLabel, role = Role.Button) { back = !back } else Modifier
-    val perspective = if (flipEnabled) Modifier.pointerInput(targetBack) {
+    val perspective = Modifier.pointerInput(showingBack) {
         detectHorizontalDragGestures(
             onDragEnd = { dragTilt = 0f },
             onDragCancel = { dragTilt = 0f }
@@ -72,20 +72,29 @@ internal fun CourtPlayerCard(
             change.consume()
             dragTilt = (dragTilt + amount / size.width.coerceAtLeast(1) * 65f).coerceIn(-12f, 12f)
         }
-    } else Modifier
-    if (reading && record != null) PlayerRecordDialog(name, record) { reading = false }
-    Box(modifier.aspectRatio(PLAYER_CARD_ASPECT_RATIO).then(perspective).then(interaction).semantics(mergeDescendants = true) {
-        contentDescription = description
-        if (flipEnabled) {
-            stateDescription = if (targetBack) "Card back" else "Card front"
-            customActions = listOf(CustomAccessibilityAction("Read player statistics") { reading = true; true })
-        }
-    }.testTag(if (thumbnail) "card-sample" else "player-card-preview")) {
+    }
+    if (reading) PlayerRecordDialog(name, record) { reading = false }
+    BoxWithConstraints(
+        modifier.aspectRatio(PLAYER_CARD_ASPECT_RATIO)
+            .then(perspective)
+            .clickable(onClickLabel = flipLabel, role = Role.Button, onClick = onFlip)
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                stateDescription = if (showingBack) "Card back" else "Card front"
+                customActions = listOf(CustomAccessibilityAction("Read player statistics") {
+                    reading = true
+                    true
+                })
+            }.testTag("player-card-preview")
+    ) {
+        val displayWidth = with(LocalDensity.current) { maxWidth.roundToPx() }
+        val artwork = rememberCardArtwork(style, displayWidth, showingBack)
         Box(Modifier.fillMaxSize().graphicsLayer {
-            rotationY = (if (reverse) rotation - 180f else rotation) + tilt
+            val angle = rotation.value
+            rotationY = (if (reverse) angle - 180f else angle) + tilt.value
             cameraDistance = 24 * density
         }.clip(frame).background(Color(0xFF090C11)).border(1.dp,style.metal.copy(alpha=.8f),frame)) {
-            if (!reverse) CardSurface(style,CardArtworkFace.FRONT,thumbnail)
+            if (!reverse) CardSurface(artwork.front, style, CardArtworkFace.FRONT)
             // User artwork supplies the card-specific frame; the saved uniform and identity stay native.
             if (!reverse) BoxWithConstraints(Modifier.fillMaxSize()) {
                 Canvas(Modifier.fillMaxSize()) {
@@ -129,14 +138,26 @@ internal fun CourtPlayerCard(
                 Canvas(Modifier.fillMaxSize()) {
                     drawArtworkIdentity(style,name,jersey.number,display,body)
                 }
-                CardMaterialFinish(style,false)
+                CardMaterialFinish(style, tilt)
             }
-            if (reverse && record != null) CardReverse(name,jersey.number,style,record,display,body)
+            if (reverse) CardReverse(name, jersey.number, style, record, display, body, artwork.back)
         }
     }
 }
 
-// One live garment path for every card consumer, including studio and thumbnails.
+@Composable
+internal fun CardFaceControls(showingBack: Boolean, onSelect: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    CourtQuestSegmentRail(
+        labels = listOf("Front", "Record"),
+        selected = if (showingBack) "Record" else "Front",
+        onSelect = { onSelect(it == "Record") },
+        modifier = modifier.widthIn(max = 280.dp),
+        tagKeys = listOf("show-card-front", "show-card-record"),
+        reflowAtLargeText = false
+    )
+}
+
+// The jersey is drawn once. Its own material layers receive the edition's lighting.
 @Composable
 private fun CardGarmentHero(jersey: PlayerJersey, style: PlayerCardStyle, modifier: Modifier) {
     val pose = when (style) {
@@ -146,27 +167,21 @@ private fun CardGarmentHero(jersey: PlayerJersey, style: PlayerCardStyle, modifi
         PlayerCardStyle.OBSIDIAN -> Triple(-4f, 7f, 1f)
         PlayerCardStyle.PLAYBOOK -> Triple(0f, 0f, 0f)
     }
-    Box(modifier.graphicsLayer {
-        rotationX = pose.first
-        rotationY = pose.second
-        rotationZ = pose.third
-        cameraDistance = 24 * density
-    }) {
-        // Offset silhouettes reuse the exact saved garment shape, not a generic jersey outline.
-        if (style != PlayerCardStyle.PLAYBOOK) {
-            CourtJerseyArtwork(jersey, Modifier.fillMaxSize().graphicsLayer {
-                translationX = size.width * .018f
-                translationY = size.height * .022f
-                alpha = if (style == PlayerCardStyle.BATTLE) .72f else .36f
-                if (style == PlayerCardStyle.BATTLE) {
-                    // Darken the registered duplicate to create a printed edge.
-                    shadowElevation = 0f
-                }
-            }, view = JerseyView.FRONT, describe = false, compactMark = false)
-        }
-        CourtJerseyArtwork(jersey, Modifier.fillMaxSize(),
-            view = JerseyView.FRONT, describe = true, compactMark = false)
+    val lighting = when (style) {
+        PlayerCardStyle.HOLOGRAPHIC -> JerseyLighting.CHROME
+        PlayerCardStyle.CLASSIC -> JerseyLighting.LEATHER
+        PlayerCardStyle.BATTLE -> JerseyLighting.COMIC
+        PlayerCardStyle.OBSIDIAN -> JerseyLighting.ARENA
+        PlayerCardStyle.PLAYBOOK -> JerseyLighting.BLUEPRINT
     }
+    CourtJerseyArtwork(
+        jersey, modifier.graphicsLayer {
+            rotationX = pose.first
+            rotationY = pose.second
+            rotationZ = pose.third
+            cameraDistance = 24 * density
+        }, view = JerseyView.FRONT, describe = true, lighting = lighting
+    )
 }
 
 // Schematic registration guides are illustrative, not physical garment measurements.
@@ -204,7 +219,7 @@ private fun BlueprintGuides(modifier: Modifier) {
     }
 }
 
-// Championship presentation: overhead beams and a restrained golden halo.
+// The bundled arena artwork supplies the beams. Add diffuse light behind the jersey.
 @Composable
 private fun ArenaSpotlight(modifier: Modifier) {
     Canvas(modifier) {
@@ -214,19 +229,6 @@ private fun ArenaSpotlight(modifier: Modifier) {
         drawCircle(Brush.radialGradient(
             listOf(Color(0xFFFFD36C).copy(alpha=.25f),Color(0xFFB77B24).copy(alpha=.10f),Color.Transparent),
             center=center,radius=w*.43f),radius=w*.43f,center=center)
-        for (i in 0..2) {
-            val x = w*(.38f+i*.19f)
-            val beam = Path().apply {
-                moveTo(x-w*.018f,h*.24f)
-                lineTo(x+w*.018f,h*.24f)
-                lineTo(w*(.80f+i*.035f),h*.79f)
-                lineTo(w*(.32f+i*.035f),h*.79f)
-                close()
-            }
-            drawPath(beam,Brush.verticalGradient(
-                listOf(Color(0xFFFFE5A4).copy(alpha=.15f),Color(0xFFFFC45A).copy(alpha=.045f),Color.Transparent),
-                startY=h*.24f,endY=h*.79f))
-        }
         for (i in 0..23) {
             val x=w*(.28f+((i*37)%61)/100f)
             val y=h*(.34f+((i*19)%43)/100f)
@@ -377,10 +379,13 @@ private fun android.graphics.Canvas.printLine(value:String,x:Float,y:Float,size:
 }
 
 @Composable
-private fun CardReverse(name:String,number:String?,style:PlayerCardStyle,record:PlayerCardRecord,display:Typeface?,body:Typeface?) {
+private fun CardReverse(
+    name: String, number: String?, style: PlayerCardStyle, record: PlayerCardRecord,
+    display: Typeface?, body: Typeface?, artwork: Bitmap?
+) {
     val panel=style.recordPanel
     Box(Modifier.fillMaxSize()) {
-        CardSurface(style,CardArtworkFace.BACK)
+        CardSurface(artwork, style, CardArtworkFace.BACK)
         Canvas(Modifier.fillMaxSize().testTag("player-card-back")) {
             val w=size.width;val h=size.height
             val ink=style.metal

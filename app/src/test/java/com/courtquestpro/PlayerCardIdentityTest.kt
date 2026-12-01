@@ -22,6 +22,22 @@ class PlayerCardIdentityTest {
         assertEquals(PlayerCardIdentity(),PlayerCardIdentity.restore("missing","missing","missing"))
         assertEquals(PlayerCardIdentity(),PlayerCardIdentity.restore(null,null,null))
     }
+    @Test fun favoriteEditionsUseStableNamesAndIgnoreUnknownEntries() {
+        val identity = PlayerCardIdentity.restore("CLASSIC", "READY", "VISOR", setOf("PLAYBOOK", "BATTLE", "older"))
+        assertEquals(PlayerCardStyle.CLASSIC, identity.style)
+        assertEquals(PlayerCardPose.READY, identity.pose)
+        assertEquals(PlayerCardFace.VISOR, identity.face)
+        assertEquals(setOf(PlayerCardStyle.PLAYBOOK, PlayerCardStyle.BATTLE), identity.favorites)
+        assertTrue(PlayerCardIdentity.restore("CLASSIC", "READY", "VISOR").favorites.isEmpty())
+    }
+    @Test fun sizedArtworkRoundsUpWithinTheBundledImageWidth() {
+        assertEquals(160, cardArtworkDecodeWidth(120))
+        assertEquals(400, cardArtworkDecodeWidth(400))
+        assertEquals(560, cardArtworkDecodeWidth(401))
+        assertEquals(720, cardArtworkDecodeWidth(680))
+        assertEquals(PLAYER_CARD_ASSET_WIDTH, cardArtworkDecodeWidth(1400))
+        assertEquals(PLAYER_CARD_ASSET_WIDTH.toFloat() / PLAYER_CARD_ASSET_HEIGHT, PLAYER_CARD_ASPECT_RATIO, .001f)
+    }
     @Test fun allOneHundredChoicesRoundTripWithoutMutatingTheUniform() {
         val save=SaveState(playerName="Avery",jerseyNumber=0,jerseyDoubleZero=true,totalXp=850,
             jerseyDesign=JerseyDesign.arena().withColor(JerseyPart.FABRIC,0xFF2259D1.toInt()))

@@ -1,7 +1,7 @@
 name: Android multi-device QA
 on:
   push:
-    branches: [main, dev/v65-owner-artwork-integration, fix/v66-welcome-card-composition, dev/living-player-card]
+    branches: [main, dev/v65-owner-artwork-integration, fix/v66-welcome-card-composition, dev/living-player-card, dev/v68-player-card-studio]
     paths:
       - '.github/workflows/android-multi-device-qa.yml'
       - 'qa/multi-device-request.txt'
@@ -78,6 +78,7 @@ jobs:
           - {id: training, profile: pixel_6, api: 34, scale: '1.0', suite: TrainingEntryTest}
           - {id: accessibility, profile: pixel_6, api: 34, scale: '2.0', suite: NavigationTourTest}
           - {id: studio, profile: pixel_6, api: 34, scale: '1.0', suite: CardStudioRebuildTest}
+          - {id: studio-accessibility, profile: pixel_2, api: 30, scale: '2.0', suite: 'CardStudioRebuildTest#accessibleLayoutAndNoMotionRecord'}
           - {id: welcome-motion, profile: pixel_6, api: 34, scale: '1.0', suite: 'WelcomeAnimationVisualTest#swipeShotCapturesLaunchApexRimNetAndExitOnAndroid'}
           - {id: welcome-reduced, profile: pixel_6, api: 34, scale: '1.0', suite: 'WelcomeAnimationVisualTest#reducedMotionTapSkipsFlightAndStillEntersTheApp'}
     steps:
