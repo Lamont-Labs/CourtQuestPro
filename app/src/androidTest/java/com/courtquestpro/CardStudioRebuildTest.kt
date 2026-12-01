@@ -2,6 +2,7 @@ package com.courtquestpro
 
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -140,6 +141,10 @@ class CardStudioRebuildTest {
 
     @Test fun cardAndUniformStudioTabsNavigateWithoutLeavingEditor() {
         studio()
+        pick("player-card-style-holographic")
+        pick("player-card-style-playbook")
+        waitPreviewArtwork(PlayerCardStyle.PLAYBOOK)
+        node("player-card-style-playbook").assertIsDisplayed().assertIsSelected()
         node("segment-player-card-tab-card").assertIsDisplayed()
         click("segment-player-card-tab-uniform")
         wait("jersey-studio")
@@ -149,6 +154,8 @@ class CardStudioRebuildTest {
         waitStudio()
         node("segment-player-card-tab-card").assertIsDisplayed()
         assertFalse("Uniform Studio should close when returning to Card",has("jersey-studio"))
+        waitPreviewArtwork(PlayerCardStyle.PLAYBOOK)
+        node("player-card-style-playbook").assertIsDisplayed().assertIsSelected()
     }
 
     @Test fun twoSidesShowLiveJerseyRealStatsAndPersistSelectedEdition() {
@@ -180,6 +187,20 @@ class CardStudioRebuildTest {
             }
             showFront()
         }
+        val resting = crop("before-drag", "player-card-preview")
+        node("player-card-preview").performTouchInput {
+            down(Offset(width * .25f, height * .50f))
+            moveBy(Offset(width * .42f, 0f))
+        }
+        try {
+            ui.waitForIdle()
+            assertNotEquals(resting, crop("during-drag", "player-card-preview"))
+            node("player-card-back").assertDoesNotExist()
+        } finally {
+            node("player-card-preview").performTouchInput { up() }
+        }
+        ui.waitForIdle()
+        assertEquals(resting, crop("after-drag", "player-card-preview"))
         repeat(3){click("player-card-preview");wait("player-card-back");showFront()}
         // Two deterministic intermediate frames on opposite sides of the 90° crossing.
         ui.mainClock.autoAdvance=false
@@ -273,12 +294,14 @@ class CardStudioRebuildTest {
         android.util.Log.i("CQ_ACCESS_STAGE","artwork-ready")
         screen("layout-front")
         android.util.Log.i("CQ_ACCESS_STAGE","front-captured")
-        click("player-card-preview");wait("player-card-back");screen("layout-back")
+        pick("segment-show-card-record");wait("player-card-back");screen("layout-back")
         android.util.Log.i("CQ_ACCESS_STAGE","back-captured")
         click("card-menu");ui.onNodeWithText("Read player statistics").performClick()
         ui.onNodeWithText("Training").assertExists();screen("readable-record")
         android.util.Log.i("CQ_ACCESS_STAGE","record-captured")
         ui.onNodeWithText("Done").performClick()
+        pick("segment-show-card-front")
+        ui.waitUntil(5_000) { !has("player-card-back") }
         node("player-card-save").assertIsDisplayed().assertHasClickAction()
         node("player-card-avatar").assertDoesNotExist()
         node("segment-card-pose").assertDoesNotExist()
@@ -288,5 +311,38 @@ class CardStudioRebuildTest {
         wait("me-player-card-studio")
         android.util.Log.i("CQ_ACCESS_STAGE","completed")
         assertEquals(choice,PlayerCardSelection.identity(ui.activity))
+    }
+
+    @Test fun favoriteFilterAndEquippedEditionSurviveRecreationAndSave() {
+        studio()
+        val initial = PlayerCardSelection.identity(ui.activity)
+        val trainingBefore = prefs()
+        val choice = PlayerCardStyle.entries.first { it != initial.style && it !in initial.favorites }
+        val tag = "player-card-style-${choice.name.lowercase()}"
+        pick(tag)
+        pick("player-card-favorite")
+        pick("player-card-favorites-filter")
+        pick(tag)
+        node(tag).assertIsSelected()
+        assertEquals(initial, PlayerCardSelection.identity(ui.activity))
+        ui.activityRule.scenario.recreate()
+        waitStudio()
+        node("player-card-favorites-filter").assertIsSelected()
+        node("card-unsaved").assertIsDisplayed()
+        pick(tag)
+        click("player-card-save")
+        wait("me-player-card-studio")
+        try {
+            assertEquals(initial.copy(style = choice, favorites = initial.favorites + choice), PlayerCardSelection.identity(ui.activity))
+            assertEquals(trainingBefore, prefs())
+            pick("me-player-card-studio")
+            waitStudio()
+            pick("player-card-favorites-filter")
+            pick(tag)
+            node(tag).assertIsSelected()
+            node("card-unsaved").assertDoesNotExist()
+        } finally {
+            assertTrue(PlayerCardSelection.write(ui.activity, initial))
+        }
     }
 }
